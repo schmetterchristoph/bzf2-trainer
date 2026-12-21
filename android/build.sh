@@ -37,5 +37,7 @@ APK="$B/$NAME-$V.apk"
 apksigner sign --ks "$KEYSTORE" --ks-pass "file:$KEYPASS_FILE" --out "$APK" "$B/ausgerichtet.apk"
 apksigner verify --verbose "$APK" | head -5
 # Fertige APK und Versionsnummer ins Repository legen, dort sucht der Update-Knopf
-mkdir -p apk; rm -f apk/*.apk; cp "$APK" apk/; echo "{\"version\":\"$V\"}" > version.json
+mkdir -p apk
+cp "$APK" "apk/$NAME.apk" # fester Name zum Weitergeben, ältere Fassungen bleiben für alte Links liegen
+cp "$APK" apk/; echo "{\"version\":\"$V\"}" > version.json
 ls -l apk version.json

@@ -27,6 +27,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
+    s.setBuiltInZoomControls(true); // Zoom mit zwei Fingern, vor allem für die Karte
+    s.setDisplayZoomControls(false);
     web.addJavascriptInterface(new Sprecher(), "Sprecher");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
