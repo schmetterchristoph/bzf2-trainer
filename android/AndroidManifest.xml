@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.bzf2.trainer">
+  <!-- Internet nur für die Update-Suche auf Knopfdruck. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="BZF II Trainer" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true">
+    <activity android:name="de.bzf2.lernapp.MainActivity" android:exported="true" android:launchMode="singleTask"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale" android:windowSoftInputMode="adjustResize">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
