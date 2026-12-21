@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.7, 21. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.8, 21. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -82,12 +82,21 @@ const neuer=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);
 function offenInstall(e){
   const apk=v=>`https://github.com/${OFFEN.repo}/raw/main/apk/BZF2-Trainer-${v}.apk`,hier=VERSION.split(",")[0];
   if(!window.ANDROID){e.innerHTML=`<div class="w"><h2>Als App installieren</h2><p><a class="btn" href="${apk(hier)}" target="_blank" rel="noopener">Android-App herunterladen</a></p><p>Auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p><p class="mut"><small>Der Lernstand bleibt in diesem Browser und wird nirgendwohin übertragen.</small></p></div>`;return}
-  e.innerHTML=`<div class="w"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}.</p><p><button id="up">Nach Update suchen</button></p><div id="us" role="status"></div></div>`;
-  $("#up").onclick=async()=>{const b=$("#up"),us=$("#us");b.disabled=true;us.textContent="Suche läuft …";
+  e.innerHTML=`<div class="w"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}.</p><p><button id="up">App aktualisieren</button></p><div id="us" role="status"></div></div>`;
+  const b=$("#up"),zeig=(t,l)=>{if($("#us"))$("#us").innerHTML=`<p>${t}</p>`+(l?`<p><a class="btn" id="ul" href="${l}" target="_blank" rel="noopener">Stattdessen im Browser laden</a></p>`:"")};
+  let ziel="";
+  window.updateStand=(stand,p)=>{if(!$("#us"))return;
+    if(stand==="laden")$("#us").innerHTML=`<p>Version ${ziel} wird geladen, ${p}%</p>${bar(p)}`;
+    else if(stand==="installieren")zeig("Update wird installiert. Die App schließt sich dabei, öffne sie danach wieder.");
+    else if(stand==="bestaetigen"){zeig("Bestätige das Update im Fenster von Android. Fragt Android nach der Erlaubnis zum Installieren, erlaube sie für diese App. Danach schließt sich die App, öffne sie einfach wieder. Dein Lernstand bleibt erhalten.");b.disabled=false}
+    else if(stand==="fertig")zeig("Update installiert. Öffne die App neu.");
+    else{zeig(stand==="abgebrochen"?"Update abgebrochen. Du kannst es jederzeit neu starten.":stand==="ladefehler"?"Das Laden hat nicht geklappt. Prüfe deine Internetverbindung.":"Android konnte das Update nicht installieren.",stand==="abgebrochen"?"":apk(ziel));b.disabled=false}};
+  b.onclick=async()=>{b.disabled=true;zeig("Suche läuft …");
     try{const a=await fetch(`https://raw.githubusercontent.com/${OFFEN.repo}/main/version.json`,{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!a.ok)throw 0;
       const v=/^\d+\.\d+$/.exec((await a.json()).version)?.[0];if(!v)throw 0;
-      us.innerHTML=neuer(v,hier)>0?`<p><b>Version ${v} ist da.</b></p><p><a class="btn" id="ul" href="${apk(v)}" target="_blank" rel="noopener">Version ${v} herunterladen</a></p><p class="mut"><small>Der Download startet im Browser. Öffne danach die Datei und tippe auf „Aktualisieren“. Dein Lernstand bleibt erhalten.</small></p>`:"<p>Du hast die neueste Version.</p>";
-    }catch{us.innerHTML="<p>Die Suche hat nicht geklappt. Prüfe deine Internetverbindung und versuche es später noch einmal.</p>"}
+      if(neuer(v,hier)<=0)zeig("Du hast die neueste Version.");
+      else{ziel=v;if(window.Sprecher?.aktualisiere(v))return;zeig(`Version ${v} ist da.`,apk(v))}
+    }catch{zeig("Die Suche hat nicht geklappt. Prüfe deine Internetverbindung und versuche es später noch einmal.")}
     b.disabled=false};
 }
 function zeigeInstall(){

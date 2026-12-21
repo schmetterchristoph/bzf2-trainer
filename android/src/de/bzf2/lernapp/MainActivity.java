@@ -42,6 +42,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
       }
     });
     setContentView(web);
+    Updater.melder = new Updater.Melder() { @Override public void melde(final String stand, final int prozent) {
+      runOnUiThread(new Runnable() { @Override public void run() {
+        if (!isDestroyed()) web.evaluateJavascript("window.updateStand&&updateStand('" + stand + "'," + prozent + ")", null);
+      }});
+    }};
     if (zustand == null || web.restoreState(zustand) == null) web.loadUrl(START);
   }
 
@@ -61,6 +66,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
       }
       return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "funk") == TextToSpeech.SUCCESS;
     }
+    @JavascriptInterface public boolean aktualisiere(String version) { return Updater.starte(MainActivity.this, version); }
     @JavascriptInterface public void still() { if (stimme) tts.stop(); }
   }
 
@@ -68,5 +74,5 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
   @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
   @Override protected void onPause() { if (stimme) tts.stop(); web.onPause(); super.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); }
-  @Override protected void onDestroy() { if (tts != null) tts.shutdown(); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { Updater.melder = null; if (tts != null) tts.shutdown(); web.destroy(); super.onDestroy(); }
 }
