@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.9, 22. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.10, 22. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -84,9 +84,20 @@ function start(){
 /* ---------- Als App installieren ---------- */
 let desk=null,instStand="unavailable";
 const neuer=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);return x[0]-y[0]||x[1]-y[1]};
+const iPhone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1; // iPads melden sich als Mac
+function webInstall(e,apk){
+  if(navigator.standalone||matchMedia("(display-mode:standalone)").matches){
+    e.innerHTML=`<section class="card"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}. Neue Versionen lädt die App beim Öffnen von selbst.</p><p><button id="up">Jetzt nach Update suchen</button></p><div id="us" role="status"></div></section>`;
+    $("#up").onclick=async()=>{const sag=t=>{if($("#us"))$("#us").innerHTML=`<p>${t}</p>`};sag("Suche läuft …");
+      try{const r=await OFFEN.suche();sag(r.installing||r.waiting?"Neue Version gefunden. Die App startet gleich neu.":"Du hast die neueste Version.")}catch{sag("Die Suche hat nicht geklappt. Prüfe deine Internetverbindung.")}};
+    return}
+  const safari=`<ol><li>Öffne diese Seite in Safari.</li><li>Tippe auf „Teilen“ (Quadrat mit Pfeil nach oben). Siehst du es nicht, öffne zuerst das Seitenmenü bei der Adresse.</li><li>Scrolle nach unten und wähle „Zum Home-Bildschirm“. Fehlt der Eintrag, findest du ihn ganz unten bei „Aktionen bearbeiten“.</li><li>Schalte „Als Web-App öffnen“ ein, falls es angezeigt wird, und tippe auf „Hinzufügen“.</li></ol>`;
+  e.innerHTML=iPhone?`<section class="card"><h2>Als App aufs iPhone</h2><p>Mach das am besten vor dem Lernen. Die App auf dem Home-Bildschirm hat einen eigenen Lernstand und übernimmt den aus Safari nicht.</p>${safari}<p class="mut"><small>Danach geht der Trainer auch ohne Internet. Der Lernstand bleibt auf diesem Gerät.</small></p></section>`
+  :`<section class="card"><h2>Als App installieren</h2><p><a class="btn" href="${apk}" target="_blank" rel="noopener">Android-App herunterladen</a></p><details class="item"><summary>iPhone und iPad</summary>${safari}</details><p class="mut" style="margin-top:12px"><small>Der Lernstand bleibt in diesem Browser und wird nirgendwohin übertragen.</small></p></section>`;
+}
 function offenInstall(e){
   const apk=v=>`https://github.com/${OFFEN.repo}/raw/main/apk/BZF2-Trainer-${v}.apk`,hier=VERSION.split(",")[0];
-  if(!window.ANDROID){e.innerHTML=`<section class="card"><h2>Als App installieren</h2><p><a class="btn" href="${apk(hier)}" target="_blank" rel="noopener">Android-App herunterladen</a></p><p>Auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p><p class="mut"><small>Der Lernstand bleibt in diesem Browser und wird nirgendwohin übertragen.</small></p></section>`;return}
+  if(!window.ANDROID)return webInstall(e,apk(hier));
   e.innerHTML=`<section class="card"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}.</p><p><button class="p" id="up">App aktualisieren</button></p><div id="us" role="status"></div></section>`;
   const b=$("#up"),zeig=(t,l)=>{if($("#us"))$("#us").innerHTML=`<p>${t}</p>`+(l?`<p><a class="btn" id="ul" href="${l}" target="_blank" rel="noopener">Stattdessen im Browser laden</a></p>`:"")};
   let ziel="";

@@ -22,6 +22,7 @@ font="".join(f'@font-face{{font-family:"Open Sans";font-weight:{w};src:url(open-
 s,a=re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis[^>]*>',f"<style>{font}</style>",s)
 s=s.replace("android/fonts/","")
 s=re.sub(r'<link rel="(manifest|apple-touch-icon|icon)"[^>]*>',"",s)
+s=re.sub(r'<meta name="(theme-color|(apple-)?mobile-web-app-[a-z-]*)"[^>]*>',"",s)
 s,b=re.subn(r'<script src="(oeffentlich|fragen)\.js">',r'<script src="bridge.js"></script><script src="\1.js">',s,count=1)
 assert "fonts.googleapis" not in s and s.count("@font-face")==3 and b==1,"index.html hat sich geaendert, build.sh anpassen"
 open(sys.argv[1],"w",encoding="utf-8").write(s)
