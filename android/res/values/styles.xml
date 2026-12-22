@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="rot">#c8142b</color><color name="grund">#ffffff</color>
+  <color name="leiste">#234187</color><color name="symbol">#2f6bc4</color><color name="grund">#eef1f5</color>
   <style name="App" parent="android:Theme.Material.Light.NoActionBar">
-    <item name="android:statusBarColor">@color/rot</item><item name="android:navigationBarColor">@color/rot</item>
+    <item name="android:statusBarColor">@color/leiste</item><item name="android:navigationBarColor">@color/leiste</item>
     <item name="android:windowBackground">@color/grund</item>
   </style>
 </resources>

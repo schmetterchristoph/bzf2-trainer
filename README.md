@@ -11,7 +11,7 @@ Der Lernstand bleibt auf dem Gerät. Nur das Update lädt von GitHub, und nur au
 - Fragen und Antworten: [Bundesnetzagentur](https://www.bundesnetzagentur.de/), Prüfungsfragen BZF II, Stand 2024. Wortlaut übernommen, Reihenfolge gemischt. Inhalte der Bundesnetzagentur stehen laut [Impressum](https://www.bundesnetzagentur.de/DE/Service/Impressum/start.html), soweit nicht anders gekennzeichnet, unter [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/deed.de). Verbindlich ist nur der aktuelle Katalog der Bundesnetzagentur.
 - Erklärungen, Funkübungen und Lageskizze: eigene Texte und Zeichnungen, nicht amtlich.
 - Karten der DFS sind nur verlinkt: [AIP VFR](https://aip.dfs.de/basicVFR/).
-- Schrift: Overpass, SIL Open Font License, siehe `android/fonts/LICENSE`.
+- Schrift: Open Sans, SIL Open Font License, siehe `android/fonts/LICENSE`.
 
 Privates Projekt, kein Angebot der Bundesnetzagentur oder der DFS. Nur zum Üben, nicht zur Flugvorbereitung.
 

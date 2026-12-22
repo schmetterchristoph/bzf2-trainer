@@ -18,7 +18,7 @@ for f in platzkarte.png oeffentlich.js; do [ ! -f "$f" ] || cp "$f" "$B/assets/"
 python3 - "$B/assets/index.html" <<'P'
 import re,sys
 s=open("index.html",encoding="utf-8").read()
-font="".join(f'@font-face{{font-family:Overpass;font-weight:{w};src:url(overpass-latin-{w}-normal.woff2) format("woff2")}}' for w in(400,600,800))
+font="".join(f'@font-face{{font-family:"Open Sans";font-weight:{w};src:url(open-sans-latin-{w}-normal.woff2) format("woff2")}}' for w in(400,600,700))
 s,a=re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis[^>]*>',f"<style>{font}</style>",s)
 s=s.replace("android/fonts/","")
 s=re.sub(r'<link rel="(manifest|apple-touch-icon|icon)"[^>]*>',"",s)
