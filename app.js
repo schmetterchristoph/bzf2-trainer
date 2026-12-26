@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.11, 26. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.12, 26. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -33,9 +33,12 @@ addEventListener("pagehide",()=>{if(timer&&doc&&geladen)hoch()});
 /* ---------- Fragen ---------- */
 const notiz=n=>NOTIZEN.find(x=>n>=x[0]&&n<=x[1]);
 const SYMBOL={117:"#15191e",118:"none"};
-const satz=()=>AMT;
 const AMT=AMTLICH.map(([n,f,...a])=>{const k=notiz(n);return{id:"k"+n,n,th:k[2],f,a,x:EINZELN[n]||k[3]}});
-const bild=n=>SYMBOL[n]?`<svg width="96" height="96" viewBox="0 0 48 48" role="img" aria-label="Abgebildetes Kartensymbol" style="background:#fff;border-radius:6px;display:block"><circle cx="24" cy="24" r="19" fill="none" stroke="#15191e" stroke-width="3" stroke-dasharray="15 4.9"/><path d="M24 15 32 32H16z" fill="${SYMBOL[n]}" stroke="#15191e" stroke-width="1.5"/></svg>`:"";
+const SPL=SPL_FRAGEN.map(([n,th,f,...a])=>({id:"s"+n,n,th,f,a,x:SPL_ERKLAERUNG[n]||"",spl:1}));
+/* Zwei Kataloge mit gleichem Aufbau. Der Lernstand hängt an der Fragen-ID: k... für BZF, s... für SPL. */
+const KAT={bzf:{name:"BZF II",hash:"theorie",l:AMT,themen:THEMEN},spl:{name:"SPL",hash:"spl",l:SPL,themen:Object.fromEntries(Object.entries(SPL_FAECHER).map(([k,v])=>[k,v[0]]))}};
+const kat=q=>q.spl?KAT.spl:KAT.bzf,ALLE=[...AMT,...SPL];
+const bild=({n,spl})=>!spl&&SYMBOL[n]?`<svg width="96" height="96" viewBox="0 0 48 48" role="img" aria-label="Abgebildetes Kartensymbol" style="background:#fff;border-radius:6px;display:block"><circle cx="24" cy="24" r="19" fill="none" stroke="#15191e" stroke-width="3" stroke-dasharray="15 4.9"/><path d="M24 15 32 32H16z" fill="${SYMBOL[n]}" stroke="#15191e" stroke-width="1.5"/></svg>`:"";
 const z=id=>st.q[id]||{b:0,n:0,w:0,d:0};
 const prozent=l=>l.length?Math.floor(100*l.reduce((s,q)=>s+Math.min(z(q.id).b,3),0)/(3*l.length)):0;
 const PAUSE=[0,8*36e5,48*36e5,120*36e5]; // richtig: Abstand wächst, falsch: sofort wieder
@@ -56,8 +59,8 @@ const toast=t=>{$("#toast").textContent=t;clearTimeout(toast.t);toast.t=setTimeo
 const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
 function zeige(){
   clearInterval(uhr);const h=(location.hash.slice(1)||"start");
-  document.querySelectorAll("nav a").forEach(a=>a.hash.slice(1)===h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  ({start,theorie,praxis,markiert,material}[h]||start)();
+  document.querySelectorAll("nav a").forEach(a=>a.hash.slice(1)===(h==="spl"?"theorie":h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  ({start,theorie:()=>theorie(),spl:()=>theorie("spl"),praxis,markiert,material}[h]||start)();
 }
 addEventListener("hashchange",()=>{sitzung=flug=null;if(window.stopp)stopp();zeige();scrollTo(0,0);if(zurKarte){zurKarte=false;$("#karte")?.scrollIntoView()}});
 let zurKarte=false; // Knopf "Flugplatzkarte ansehen" springt direkt zur Karte
@@ -65,22 +68,22 @@ document.addEventListener("click",e=>{if(e.target.closest?.("#zk"))zurKarte=true
 
 const WOLKE="M8 40C-6 40-6 22 9 21 10 6 31 2 38 13 48 3 67 8 67 21 84 20 86 40 71 40z";
 function start(){
-  const l=satz(),t=prozent(l),p=pp(),g=Math.round((t+p)/2);
-  const falsch=l.filter(q=>z(q.id).l).length,neu=l.filter(q=>!z(q.id).n).length,sicher=l.filter(q=>z(q.id).b>=3).length;
+  const l=AMT,t=prozent(l),p=pp(),g=Math.round((t+p)/2);
+  const falsch=l.filter(q=>z(q.id).l).length,neu=l.filter(q=>!z(q.id).n).length,sicher=l.filter(q=>z(q.id).b>=3).length,fertig=l.length-neu;
   app.innerHTML=`<div id="hero"><svg viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs><linearGradient id="hi" x2="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient><linearGradient id="ru" x2="0" y2="1"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#b9c8dc"/></linearGradient><linearGradient id="gl" x2="1" y2="1"><stop stop-color="#5d7ea8"/><stop offset=".6" stop-color="#1b2b48"/></linearGradient></defs>
   <rect width="1000" height="420" fill="url(#hi)"/><g style="fill:var(--cloud)">${[[60,250,1.5,.55],[245,318,1.7,.8],[430,345,2.300,.95],[610,60,.8,.45],[640,322,1.700,.75],[800,285,1.900,.9],[850,70,1.300,.6],[-40,350,2.200,.95]].map(([x,y,k,o])=>`<path transform="translate(${x} ${y}) scale(${k})" opacity="${o}" d="${WOLKE}"/>`).join("")}</g>
   <g transform="translate(560 ${262-g*.9}) rotate(-7) scale(.92)"><path d="M-6-9 44-31 62-30 40-4z" fill="#a9bbd3"/><path d="M-142-14-166-66-146-66-104-18z" fill="url(#ru)"/><path d="M-158-49-151-49-119-16-129-15z" fill="#c8202f"/><path d="M-148-12C-96-22-52-25-34-27-20-46 22-50 50-26 84-24 112-15 122-3 120 9 88 19 40 22-20 25-84 10-148-4z" fill="url(#ru)"/>
   <path d="M-30-27C-16-44 20-47 46-26 20-22-8-22-30-27z" fill="url(#gl)"/><path d="M4-41 9-24" stroke="#fff" stroke-width="3"/><path d="M-140-8C-70-9 20-6 119 0L117 4C30 2-70-2-140-5z" fill="#234187"/><path d="M-128-3C-60 0 20 5 112 7L106 10C30 10-50 6-122-1z" fill="#c8202f"/>
   <path d="M-164-14-120-13-128-5-172-7z" fill="#e4ebf4"/><path d="M34 11-22 12-82 66-62 70 52 22z" fill="url(#ru)"/><path d="M-82 66-62 70-69 63-76 61z" fill="#c8202f"/><path d="M121-7C130-6 134-3 135 0 133 3 128 5 120 5z" fill="#234187"/><ellipse cx="131" cy="-1" rx="6" ry="38" fill="#fff" opacity=".35"/></g></svg>
-  <div class="w"><h1>Dein Lernstand</h1><div class="big">${g}%</div></div></div>
+  <div class="w"><h1>Dein Lernstand im BZF II</h1><div class="big">${g}%</div><p>${fertig} von ${l.length} Fragen bearbeitet</p></div></div>
   <div class="w"><div id="neu" role="status"></div><section class="card"><h2>${g>=95?"Du bist bereit für die Prüfung":falsch?"Weiter mit deinen Fehlern":neu===l.length?"Leg los mit den ersten Fragen":"Weiter geht’s"}</h2><div class="stat"><div><b>${sicher}</b><span>sicher</span></div><div><b>${falsch}</b><span>zuletzt falsch</span></div><div><b>${neu}</b><span>noch neu</span></div></div>
-  <div class="row act"><button class="p" id="los">20 Fragen lernen</button><button id="flg">Funken üben</button></div></section>
+  <div class="row act"><button class="p" id="los">20 Fragen lernen</button><button id="flg">Funken üben</button><a class="btn" href="#spl">SPL Theorie</a></div></section>
   <div class="two"><section class="card"><h2>Theorieprüfung</h2><div class="big">${t}%</div>${bar(t)}<p>100 Fragen in 60 Minuten. Ab 75 richtigen Antworten hast du bestanden.</p><a class="btn" href="#theorie">Zur Theorie</a></section>
-  <section class="card"><h2>Praktische Prüfung</h2><div class="big">${p}%</div>${bar(p)}<p>Du simulierst An- und Abflug in Köln/Bonn und funkst mit dem Prüfer als Lotsen.</p><a class="btn" href="#praxis">Zur Praxis</a></section></div>
+  <section class="card"><h2>Praktische Prüfung</h2><div class="big">${p}%</div>${bar(p)}<p>Du simulierst An- und Abflug in Köln/Bonn und funkst mit dem Prüfer als Lotsen.</p><a class="btn" href="#praxis">Zur Praxis</a></section></div>${SPL.length?`<section class="card"><h2>SPL-Theorie Segelflug</h2><div class="big">${prozent(SPL)}%</div>${bar(prozent(SPL))}<p>${SPL.filter(q=>z(q.id).n).length} von ${SPL.length} Fragen bearbeitet, in ${Object.keys(SPL_FAECHER).length} Fächern.</p><a class="btn" href="#spl">Zur SPL-Theorie</a></section>`:""}
   <section class="card"><h2>So lernst du am besten</h2><ol><li>Jeden Tag 20 bis 40 Fragen. Eine Frage zählt erst als sicher, wenn du sie dreimal richtig hattest, mit Pausen dazwischen.</li><li>Von Anfang an täglich einen Flug laut mitsprechen. Lies nicht nur, sprich.</li><li>Ab 70% Theorie jeden zweiten Tag eine Prüfungssimulation. Ziel: dreimal hintereinander über 85.</li><li>In der letzten Woche: markierte Fragen, Sonder-VFR und Notfälle.</li></ol></section><div id="inst"></div></div>`;
   zeigeInstall();
-  $("#los").onclick=()=>lerne(auswahl(satz(),20),"Weiterlernen");$("#flg").onclick=()=>location.hash="praxis";
+  $("#los").onclick=()=>lerne(auswahl(AMT,20),"Weiterlernen");$("#flg").onclick=()=>location.hash="praxis";
 }
 
 /* ---------- Als App installieren ---------- */
@@ -163,15 +166,17 @@ function symbol(){const c=document.createElement("canvas");c.width=c.height=256;
   if(desk.app){desk.app.dock.setIcon(symbol()).catch(()=>{});if($("#inst"))$("#inst").innerHTML="";return}
   instStand=await desk.install.state();zeigeInstall()}catch{}})();
 
-function theorie(){
-  const l=satz(),f=l.filter(q=>z(q.id).l),t=prozent(l);
-  app.innerHTML=`${oben(`Theorie: ${t}%`,`${bar(t)}<p>${l.filter(q=>z(q.id).b>=3).length} von ${l.length} Fragen sitzen sicher.</p>`)}<div class="w"><section class="card"><p>Falsche Antworten kommen sofort wieder, richtige erst nach 8 Stunden, 2 und 5 Tagen.</p>
-  <div class="row act"><button class="p" id="a">20 Fragen lernen</button><button id="b" ${f.length?"":"disabled"}>Falsche üben (${f.length})</button><button id="c">Prüfung simulieren</button></div></section>
-  <div class="two"><section class="card"><h2>Themen</h2>${Object.entries(THEMEN).map(([k,n])=>{const x=l.filter(q=>q.th===k),p=prozent(x);return`<button class="th" data-t="${k}"><span>${n} <small class="mut">${x.length}</small></span><span>${p}%</span>${bar(p)}</button>`}).join("")}</section>
-  <div><section class="card"><h2>Fragenkatalog</h2><p>Alle 261 Fragen der Bundesnetzagentur, Stand 2024, im amtlichen Wortlaut. Die Antworten werden jedes Mal neu gemischt.</p><p><a class="btn" href="#material">Katalog durchsuchen</a></p></section>
-  ${st.ex.length?`<section class="card"><h2>Deine Simulationen</h2>${st.ex.slice(-6).reverse().map(e=>`<div class="th"><span>${new Date(e.t).toLocaleDateString("de-DE")}</span><span>${e.r} von ${e.g}, ${e.r/e.g>=.75?"bestanden":"nicht bestanden"}</span></div>`).join("")}</section>`:""}</div></div></div>`;
-  $("#a").onclick=()=>lerne(auswahl(l,20),"Weiterlernen");$("#b").onclick=()=>lerne(mix(f),"Falsche Fragen");$("#c").onclick=()=>pruefung(l);
-  app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>lerne(auswahl(l.filter(q=>q.th===b.dataset.t),20),THEMEN[b.dataset.t]));
+function theorie(w="bzf"){
+  const K=KAT[w],spl=w==="spl",l=K.l,f=l.filter(q=>z(q.id).l),t=prozent(l),ex=st.ex.filter(e=>(e.k||"bzf")===w);
+  app.innerHTML=`${oben(`${spl?"SPL-Theorie":"Theorie"}: ${t}%`,`${bar(t)}<p>${l.length?`${l.filter(q=>z(q.id).n).length} von ${l.length} Fragen bearbeitet, ${l.filter(q=>z(q.id).b>=3).length} sitzen sicher.`:"Segelflug, neun Fächer"}</p>`)}<div class="w"><div class="wahl" role="group" aria-label="Prüfung wählen">${Object.entries(KAT).map(([k,x])=>`<a class="btn${k===w?" p":""}" href="#${x.hash}"${k===w?' aria-current="true"':""}>${x.name}${x.l.length?` <small>${x.l.length}</small>`:""}</a>`).join("")}</div>${l.length?"":`<section class="card"><h2>Die Fragen folgen noch</h2><p>Der Bereich ist schon vorbereitet. Die Fragen kommen mit einem späteren Update.</p></section>`}<section class="card"${l.length?"":" hidden"}><p>Falsche Antworten kommen sofort wieder, richtige erst nach 8 Stunden, 2 und 5 Tagen.</p>
+  <div class="row act"><button class="p" id="a">20 Fragen lernen</button><button id="b" ${f.length?"":"disabled"}>Falsche üben (${f.length})</button>${spl?"":`<button id="c">Prüfung simulieren</button>`}</div></section>
+  <div class="two"><section class="card"><h2>${spl?`Fächer <small class="mut">${l.length} Fragen gesamt</small>`:"Themen"}</h2>${Object.entries(K.themen).map(([k,n])=>{const x=l.filter(q=>q.th===k),p=prozent(x);return`<button class="th" data-t="${k}" ${x.length?"":"disabled"}><span>${n} <small class="mut">${x.length}</small></span><span>${p}%</span>${bar(p)}</button>`}).join("")}</section>
+  <div>${spl&&l.length?`<section class="card"><h2>Prüfung simulieren</h2><p>In der Prüfung zählt jedes Fach für sich. Du brauchst jeweils 75%.</p>${Object.entries(SPL_FAECHER).map(([k,[n,z1,min]])=>{const g=Math.min(z1,l.filter(q=>q.th===k).length);return`<button class="th" data-p="${k}" ${g?"":"disabled"}><span>${n}</span><small class="mut">${g} Fragen, ${min} Min.</small></button>`}).join("")}</section>`:""}
+  <section class="card"${l.length?"":" hidden"}><h2>Fragenkatalog</h2><p>${spl?`Alle ${l.length} Fragen, ${esc(SPL_STAND)}.`:"Alle 261 Fragen der Bundesnetzagentur, Stand 2024, im amtlichen Wortlaut."} Die Antworten werden jedes Mal neu gemischt.</p><p><a class="btn" href="#material">Katalog durchsuchen</a></p></section>
+  ${ex.length?`<section class="card"><h2>Deine Simulationen</h2>${ex.slice(-6).reverse().map(e=>`<div class="th"><span>${new Date(e.t).toLocaleDateString("de-DE")}${e.f?" "+K.themen[e.f]:""}</span><span>${e.r} von ${e.g}, ${e.r/e.g>=.75?"bestanden":"nicht bestanden"}</span></div>`).join("")}</section>`:""}</div></div></div>`;
+  $("#a").onclick=()=>lerne(auswahl(l,20),"Weiterlernen");$("#b").onclick=()=>lerne(mix(f),"Falsche Fragen");if($("#c"))$("#c").onclick=()=>pruefung(l);
+  app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>lerne(auswahl(l.filter(q=>q.th===b.dataset.t),20),K.themen[b.dataset.t]));
+  app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const[,n,min]=SPL_FAECHER[b.dataset.p];pruefung(l.filter(q=>q.th===b.dataset.p),n,min,b.dataset.p)});
 }
 
 /* ---------- Lernen ---------- */
@@ -180,12 +185,12 @@ function lerne(l,titel){if(!l.length)return;sitzung={art:"l",titel,k:l.map(karte
 function frage(){
   const s=sitzung,k=s.k[s.i];
   if(!k){const n=s.r+s.f;app.innerHTML=`${oben(`${s.r} von ${n} richtig`,bar(n?100*s.r/n:0))}<div class="w"><section class="card"><p>${s.f?"Die falschen Fragen kommen beim nächsten Mal zuerst dran.":"Alles richtig. Diese Fragen kommen jetzt seltener."}</p><div class="row act"><button class="p" id="w">Weitere 20 Fragen</button><button id="z">Zurück</button></div></section></div>`;
-    sitzung=null;$("#w").onclick=()=>lerne(auswahl(satz(),20),"Weiterlernen");$("#z").onclick=zeige;return}
+    const l=kat(s.k[0].q).l;sitzung=null;$("#w").onclick=()=>lerne(auswahl(l,20),"Weiterlernen");$("#z").onclick=zeige;return}
   const q=k.q,g=s.g,fertig=g!==null,ok=fertig&&k.o[g]===q.a[0];
   app.innerHTML=`<div class="w ses">${kopf(100*s.i/s.k.length,`${s.i+1} von ${s.k.length}`)}
-  <small class="mut">${THEMEN[q.th]}, Nr. ${q.n}${k.wdh?", Wiederholung":""}</small><p class="q">${esc(q.f)}</p>${bild(q.n)}
+  <small class="mut">${kat(q).themen[q.th]}, Nr. ${esc(q.n)}${k.wdh?", Wiederholung":""}</small><p class="q">${esc(q.f)}</p>${bild(q)}
   <div class="ans">${k.o.map((a,i)=>`<button data-i="${i}" ${fertig?"disabled":""} class="${fertig?(a===q.a[0]?"ok":i===g?"no":""):""}"><b>${"ABCD"[i]}</b><span>${esc(a)}</span></button>`).join("")}</div>
-  ${fertig?`<div class="exp ${ok?"r":"f"}" role="status"><h3>${ok?HAKEN+"Richtig":KREUZ+"Leider falsch"}</h3>${ok?"":`<p>Richtig ist: ${esc(q.a[0])}</p>`}<p>${esc(q.x)}</p></div>`:""}
+  ${fertig?`<div class="exp ${ok?"r":"f"}" role="status"><h3>${ok?HAKEN+"Richtig":KREUZ+"Leider falsch"}</h3>${ok?"":`<p>Richtig ist: ${esc(q.a[0])}</p>`}${q.x?`<p>${esc(q.x)}</p>`:""}</div>`:""}
   <div class="row act unten"><button id="m" aria-pressed="${!!z(q.id).m}">${stern(z(q.id).m)}</button>${fertig?`<button class="p" id="n">Weiter</button>`:""}</div></div>`;
   app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>antwort(+b.dataset.i));
   $("#x").onclick=()=>{sitzung=null;zeige()};$("#m").onclick=()=>{marke(q.id);const b=$("#m"),m=z(q.id).m;b.innerHTML=stern(m);b.setAttribute("aria-pressed",!!m)};
@@ -199,11 +204,11 @@ addEventListener("keydown",e=>{if(!sitzung||/TEXTAREA|INPUT/.test(e.target.tagNa
   if(i>=0){if(sitzung.art==="l")antwort(i);else app.querySelectorAll("[data-i]")[i]?.click()}else if(e.key==="m")$("#m")?.click()});
 
 /* ---------- Prüfungssimulation ---------- */
-function pruefung(l){sitzung={art:"p",k:mix(l).slice(0,100).map(karte),i:0,g:{},e:Date.now()+36e5};pfrage();uhr=setInterval(()=>{if(!sitzung||sitzung.art!=="p")return clearInterval(uhr);if(Date.now()>=sitzung.e)abgabe();else if($("#u"))$("#u").textContent=rest()},1000);scrollTo(0,0)}
+function pruefung(l,anz=100,min=60,fach=""){sitzung={art:"p",fach,k:mix(l).slice(0,anz).map(karte),i:0,g:{},e:Date.now()+min*6e4};pfrage();uhr=setInterval(()=>{if(!sitzung||sitzung.art!=="p")return clearInterval(uhr);if(Date.now()>=sitzung.e)abgabe();else if($("#u"))$("#u").textContent=rest()},1000);scrollTo(0,0)}
 const rest=()=>{const s=Math.max(0,(sitzung.e-Date.now())/1000|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
 function pfrage(frag){const s=sitzung,k=s.k[s.i],n=Object.keys(s.g).length;
-  app.innerHTML=`<div class="w ses"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Prüfungssimulation</h2><span>Noch <b id="u">${rest()}</b> Min.</span></div>${bar(n)}
-  <small class="mut">Frage ${s.i+1} von ${s.k.length}, ${n} beantwortet</small><p class="q">${esc(k.q.f)}</p>${bild(k.q.n)}
+  app.innerHTML=`<div class="w ses"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Prüfungssimulation</h2><span>Noch <b id="u">${rest()}</b> Min.</span></div>${bar(100*n/s.k.length)}
+  <small class="mut">Frage ${s.i+1} von ${s.k.length}, ${n} beantwortet</small><p class="q">${esc(k.q.f)}</p>${bild(k.q)}
   <div class="ans">${k.o.map((a,i)=>`<button data-i="${i}" class="${s.g[s.i]===i?"sel":""}"><b>${"ABCD"[i]}</b><span>${esc(a)}</span></button>`).join("")}</div>
   <div class="row act unten"><button id="v" ${s.i?"":"disabled"}>Zurück</button><button class="p" id="n" ${s.i<s.k.length-1?"":"disabled"}>Weiter</button></div><div class="row act"><button id="m">${stern(z(k.q.id).m)}</button><button id="ab">${frag?`Wirklich abgeben? ${s.k.length-n} offen`:"Abgeben"}</button></div>
   <div class="nums">${s.k.map((c,i)=>`<button data-n="${i}" class="${i in s.g?"d":""} ${i===s.i?"c":""} ${z(c.q.id).m?"m":""}">${i+1}</button>`).join("")}</div></div>`;
@@ -211,13 +216,13 @@ function pfrage(frag){const s=sitzung,k=s.k[s.i],n=Object.keys(s.g).length;
   $("#v").onclick=()=>{s.i--;pfrage()};$("#n").onclick=()=>{s.i++;pfrage()};$("#m").onclick=()=>{marke(k.q.id);pfrage()};$("#ab").onclick=()=>frag?abgabe():pfrage(true)}
 function abgabe(){clearInterval(uhr);const s=sitzung;sitzung=null;let r=0;const fal=[];
   s.k.forEach((k,i)=>{const ok=i in s.g&&k.o[s.g[i]]===k.q.a[0];ok?r++:fal.push([k,s.g[i]]);if(i in s.g)werte(k.q.id,ok)});
-  st.ex.push({t:Date.now(),r,g:s.k.length});st.ex=st.ex.slice(-40);sichern();
-  app.innerHTML=`${oben(`${r/s.k.length>=.75?"Bestanden":"Nicht bestanden"}: ${r} von ${s.k.length}`,`${bar(100*r/s.k.length)}<p>Zum Bestehen brauchst du 75.</p>`)}<div class="w"><section class="card"><div class="row act"><button class="p" id="f" ${fal.length?"":"disabled"}>Fehler üben (${fal.length})</button><button id="z">Zurück zur Theorie</button></div></section>
+  const w=s.k[0].q.spl?"spl":"bzf";st.ex.push({t:Date.now(),r,g:s.k.length,...(s.fach?{k:w,f:s.fach}:{})});st.ex=st.ex.slice(-40);sichern();
+  app.innerHTML=`${oben(`${r/s.k.length>=.75?"Bestanden":"Nicht bestanden"}: ${r} von ${s.k.length}`,`${bar(100*r/s.k.length)}<p>${s.fach?KAT[w].themen[s.fach]+". ":""}Zum Bestehen brauchst du ${Math.ceil(s.k.length*.75)}.</p>`)}<div class="w"><section class="card"><div class="row act"><button class="p" id="f" ${fal.length?"":"disabled"}>Fehler üben (${fal.length})</button><button id="z">Zurück zur Theorie</button></div></section>
   ${fal.length?`<section class="card"><h2>Deine Fehler</h2>${fal.map(([k,g])=>`<div class="item"><h3>${esc(k.q.f)}</h3><p>${g===undefined?"Nicht beantwortet.":"Deine Antwort: "+esc(k.o[g])}<br><b>Richtig: ${esc(k.q.a[0])}</b></p><p class="mut">${esc(k.q.x)}</p></div>`).join("")}</section>`:""}</div>`;
-  $("#f").onclick=()=>lerne(fal.map(x=>x[0].q),"Fehler aus der Simulation");$("#z").onclick=()=>theorie();scrollTo(0,0)}
+  $("#f").onclick=()=>lerne(fal.map(x=>x[0].q),"Fehler aus der Simulation");$("#z").onclick=()=>theorie(w);scrollTo(0,0)}
 
 /* ---------- Markierte ---------- */
-function markiert(){const l=satz().filter(q=>z(q.id).m),fl=FLUEGE.flatMap(f=>f.s.map((s,i)=>({f,s,i,id:"p"+f.id+i}))).filter(x=>z(x.id).m);
+function markiert(){const l=ALLE.filter(q=>z(q.id).m),fl=FLUEGE.flatMap(f=>f.s.map((s,i)=>({f,s,i,id:"p"+f.id+i}))).filter(x=>z(x.id).m);
   app.innerHTML=`${oben(l.length+fl.length?`${l.length+fl.length} markiert`:"Noch nichts markiert")}<div class="w">${l.length||!fl.length?`<section class="card">`:""}${l.length?`<p class="row act"><button class="p" id="u">Alle markierten Fragen üben (${l.length})</button></p>`:fl.length?"":`<p>Tippe beim Lernen auf „Markieren“. Hier findest du dann alles gesammelt.</p>`}
   ${l.map(q=>`<div class="item"><details><summary>${esc(q.f)}</summary><p><b>${esc(q.a[0])}</b></p><p>${esc(q.x)}</p></details><button data-u="${q.id}" style="margin-top:8px">Markierung entfernen</button></div>`).join("")}${l.length||!fl.length?"</section>":""}
   ${fl.length?`<section class="card"><h2>Funksprüche</h2>${fl.map(x=>`<div class="item"><h3>${esc(x.f.titel)}</h3><p>${esc(x.s[0])}</p><div class="row"><button data-f="${x.f.id}" data-s="${x.i}">Nochmal funken</button><button data-u="${x.id}">Markierung entfernen</button></div></div>`).join("")}</section>`:""}</div>`;
@@ -231,9 +236,9 @@ function material(){app.innerHTML=`${oben("Lernmaterial","<p>Zum Nachlesen, wenn
   <section class="card" id="karte"><h2>Flugplatzkarte Köln/Bonn</h2>${OFFEN?`<p>Die Karte gehört der DFS und ist deshalb nicht in dieser App. Du kannst sie dort kostenlos ansehen:</p><ol><li>Öffne das Luftfahrthandbuch mit dem Knopf.</li><li>Wähle „AD“, dann „K-L“, dann „Köln/Bonn“.</li><li>Öffne dort die Flugplatzkarte.</li></ol><p><a class="btn" href="https://aip.dfs.de/basicVFR/" target="_blank" rel="noopener">Karten bei der DFS öffnen</a></p>`:`<p>Deine Karte aus dem Luftfahrthandbuch, AD 2 EDDK 2-5, Stand 29. Oktober 2026. Tippe auf die Karte, um sie zu vergrößern, und verschiebe sie mit dem Finger. Seit 10. Dezember 2026 gibt es eine neuere Ausgabe, Link oben unter „Im Netz“.</p>
   <p class="row"><button id="kz" aria-pressed="false">Vergrößern</button></p><div class="scroll" id="kr" tabindex="0" role="region" aria-label="Flugplatzkarte" style="overflow:auto;max-height:75vh;background:#fff;border-radius:6px"><img id="ki" src="platzkarte.png" alt="Flugplatzkarte Köln/Bonn mit Pisten, Rollwegen, Vorfeldern und Frequenzen" style="display:block;width:100%;cursor:zoom-in"></div>`}
   <h3 style="margin-top:18px">Das solltest du auf der Karte finden</h3><ul><li><b>Pisten:</b> 13L/31R mit 3815 m, 13R/31L mit 1863 m, 06/24 mit 2459 m.</li><li><b>Funk:</b> ATIS ${FREQ.atis}, Rollkontrolle ${FREQ.rolle}, Turm ${FREQ.turm}.</li><li><b>GAT 3:</b> im Westen, nahe der Schwelle 13R. Von dort führt Rollweg Bravo zur Piste.</li><li><b>Rote Kreise:</b> Stellen mit Verwechslungsgefahr. Zum Kreuzen einer Piste brauchst du immer eine ausdrückliche Freigabe.</li><li><b>Turm:</b> mitten im Frachtbereich, zwischen den beiden 13er-Pisten.</li></ul>
-  </section><section class="card"><h2>Amtlicher Fragenkatalog</h2><label for="su">Suchen nach Stichwort oder Nummer</label><input type="text" id="su" autocomplete="off"><p class="mut" id="sz" role="status" style="margin-top:8px"></p><div id="kl"></div></section><section class="card"><h2>Quellen und Hinweise</h2><p>Fragen und Antworten: Bundesnetzagentur, Prüfungsfragen BZF II, Stand 2024, Wortlaut übernommen, Reihenfolge gemischt. Inhalte der Bundesnetzagentur stehen laut <a href="https://www.bundesnetzagentur.de/DE/Service/Impressum/start.html" target="_blank" rel="noopener">Impressum</a>, soweit nicht anders gekennzeichnet, unter <a href="https://creativecommons.org/licenses/by-nd/4.0/deed.de" target="_blank" rel="noopener">CC BY-ND 4.0</a>. Verbindlich ist nur der aktuelle Katalog der Bundesnetzagentur.</p><p>Erklärungen, Funkübungen und Lageskizze sind eigene Texte und Zeichnungen, keine amtlichen. Die App ist privat gemacht und kein Angebot der Bundesnetzagentur oder der DFS. Nur zum Üben, nicht zur Flugvorbereitung.</p><p class="mut"><small>Version ${VERSION}</small></p></section></div>`;
-  const zeig=()=>{const t=$("#su").value.trim().toLowerCase(),l=AMT.filter(q=>!t||(/^\d+$/.test(t)?q.n===+t:(q.f+" "+q.a.join(" ")).toLowerCase().includes(t)));$("#sz").textContent=l.length+" Fragen";
-    $("#kl").innerHTML=l.map(q=>`<details class="item"><summary>${q.n}. ${esc(q.f)}</summary>${bild(q.n)}<p style="margin-top:8px"><b>Richtig: ${esc(q.a[0])}</b></p><ul>${q.a.slice(1).map(a=>`<li>${esc(a)}</li>`).join("")}</ul><p class="mut">${esc(q.x)}</p></details>`).join("")};
+  </section><section class="card"><h2>${SPL.length?"Fragenkataloge":"Amtlicher Fragenkatalog"}</h2><label for="su">Suchen nach Stichwort oder Nummer</label><input type="text" id="su" autocomplete="off"><p class="mut" id="sz" role="status" style="margin-top:8px"></p><div id="kl"></div></section><section class="card"><h2>Quellen und Hinweise</h2><p>Fragen und Antworten: Bundesnetzagentur, Prüfungsfragen BZF II, Stand 2024, Wortlaut übernommen, Reihenfolge gemischt. Inhalte der Bundesnetzagentur stehen laut <a href="https://www.bundesnetzagentur.de/DE/Service/Impressum/start.html" target="_blank" rel="noopener">Impressum</a>, soweit nicht anders gekennzeichnet, unter <a href="https://creativecommons.org/licenses/by-nd/4.0/deed.de" target="_blank" rel="noopener">CC BY-ND 4.0</a>. Verbindlich ist nur der aktuelle Katalog der Bundesnetzagentur.</p><p>Erklärungen, Funkübungen und Lageskizze sind eigene Texte und Zeichnungen, keine amtlichen. Die App ist privat gemacht und kein Angebot der Bundesnetzagentur oder der DFS. Nur zum Üben, nicht zur Flugvorbereitung.</p><p class="mut"><small>Version ${VERSION}</small></p></section></div>`;
+  const zeig=()=>{const t=$("#su").value.trim().toLowerCase(),l=ALLE.filter(q=>!t||(/^\d+$/.test(t)?String(q.n)===t:(q.f+" "+q.a.join(" ")).toLowerCase().includes(t)));$("#sz").textContent=l.length+" Fragen";
+    $("#kl").innerHTML=l.map(q=>`<details class="item"><summary>${SPL.length?kat(q).name+" ":""}${esc(q.n)}. ${esc(q.f)}</summary>${bild(q)}<p style="margin-top:8px"><b>Richtig: ${esc(q.a[0])}</b></p><ul>${q.a.slice(1).map(a=>`<li>${esc(a)}</li>`).join("")}</ul><p class="mut">${esc(q.x)}</p></details>`).join("")};
   if($("#kz"))$("#ki").onclick=$("#kz").onclick=()=>{const a=$("#ki").style.width==="100%",b=$("#kr");$("#ki").style.width=a?"2600px":"100%";$("#ki").style.maxWidth="none";$("#ki").style.cursor=a?"zoom-out":"zoom-in";$("#kz").textContent=a?"Ganze Karte":"Vergrößern";$("#kz").setAttribute("aria-pressed",a);if(a){b.scrollLeft=(2600-b.clientWidth)*.4;b.scrollTop=700}};
   $("#su").oninput=zeig;zeig()}
 
@@ -314,5 +319,5 @@ function boot(d){const F=i=>FLUEGE.find(f=>f.id===i);zeige();
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 const vorher=lies("bzf2-version");if(vorher&&neuer(HIER,vorher)>0)toast(`Aktualisiert auf Version ${HIER}`);merke("bzf2-version",HIER);
 if(HUELLE)Sprecher.bereit(); // ohne diese Meldung nimmt die App nach drei Starts wieder die mitgelieferte Fassung
-window.__t={symbol,pruefe,gesprochen,fuell,piste,norm,nurB,auswahl,werte,z,AMT};
+window.__t={symbol,pruefe,gesprochen,fuell,piste,norm,nurB,auswahl,werte,z,AMT,SPL};
 }

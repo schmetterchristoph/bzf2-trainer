@@ -24,6 +24,7 @@ button.p,.btn.p{background:var(--blue);color:#fff}button:disabled{opacity:.5;cur
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.act>*{flex:1 1 auto}
 #hero{position:relative;background:var(--sky1);color:#fff}#hero svg{display:block;width:100%;height:clamp(290px,40vw,400px)}#hero .w{position:absolute;inset:0;margin:auto;padding-top:24px}#hero h1{font-weight:600;font-size:clamp(20px,3vw,28px);margin:0}#hero .big{font-size:clamp(64px,9vw,92px);color:#fff}
 #hero+.w{margin-top:-52px;position:relative}
+.wahl{display:flex;gap:8px;margin:0 0 14px}.wahl .btn{flex:1}.wahl .p{color:#fff}.wahl .btn:not(.p){background:var(--card);box-shadow:var(--sh)}
 .two{display:grid;gap:0 14px}@media(min-width:760px){.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .big{font-size:44px;font-weight:700;line-height:1.1;color:var(--head)}
 .bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--fill);border-radius:4px}
@@ -48,5 +49,5 @@ a{color:var(--link)}.btn{color:var(--head)}li{margin-bottom:6px}ul,ol{padding-le
 </style></head><body>
 <nav aria-label="Bereiche"><b>BZF II</b><a href="#start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Start</a><a href="#theorie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/></svg>Theorie</a><a href="#praxis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1zM18 20c-1 1.500-3 2-5 2"/></svg>Praxis</a><a href="#markiert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4.500L6 20z"/></svg>Markiert</a><a href="#material"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg>Material</a></nav>
 <main id="app"></main><div id="toast" role="status"></div>
-<script src="oeffentlich.js"></script><script src="fragen.js"></script><script src="notizen.js"></script><script src="praxis.js"></script>
+<script src="oeffentlich.js"></script><script src="fragen.js"></script><script src="notizen.js"></script><script src="spl.js"></script><script src="praxis.js"></script>
 <script src="app.js"></script></body></html>

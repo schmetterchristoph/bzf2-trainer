@@ -14,7 +14,7 @@ NAME=BZF2-Trainer
 HUELLE=2 # kleinste HUELLE aus Inhalt.java, mit der diese Seiten laufen; höher heißt: neue APK nötig
 B=android/build; rm -rf "$B"; mkdir -p "$B/assets" "$B/classes" "$B/dex"
 
-cp app.js fragen.js notizen.js praxis.js android/bridge.js android/fonts/*.woff2 "$B/assets/"
+cp app.js fragen.js notizen.js spl.js praxis.js android/bridge.js android/fonts/*.woff2 "$B/assets/"
 for f in platzkarte.png oeffentlich.js; do [ ! -f "$f" ] || cp "$f" "$B/assets/"; done
 python3 - "$B/assets/index.html" <<'P'
 import re,sys
