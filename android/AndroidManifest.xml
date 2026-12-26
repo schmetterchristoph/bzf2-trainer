@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.bzf2.trainer">
-  <!-- Internet nur für das Update auf Knopfdruck, die anderen beiden zum Installieren des Updates. -->
+  <!-- Internet nur, um neue Versionen zu suchen und zu laden. -->
   <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Nur für die seltenen Updates, die Android installieren muss. -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <application android:label="BZF II Trainer" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true">

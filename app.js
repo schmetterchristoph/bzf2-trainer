@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.10, 22. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.11, 26. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -12,6 +12,8 @@ const KEY="bzf2";
 let st={q:{},ex:[]},doc=null,timer=0,busy=false,again=false,geladen=false;
 const lies=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const merke=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const HUELLE=window.ANDROID&&window.Sprecher?.huelle?Sprecher.huelle():0; // Android-App, die Inhalte selbst nachladen kann
+if(HUELLE&&!localStorage.getItem(KEY))try{for(const[k,v]of Object.entries(JSON.parse(Sprecher.sicherung()||"{}")))localStorage.setItem(k,v)}catch{}
 st=Object.assign(st,lies(KEY)||{});try{localStorage.removeItem("bzf2-katalog")}catch{}
 function mische(a){ // neuester Stand je Frage gewinnt
   for(const k in a.q||{})if(!st.q[k]||(a.q[k].t||0)>(st.q[k].t||0))st.q[k]={...a.q[k]};
@@ -72,7 +74,7 @@ function start(){
   <path d="M-30-27C-16-44 20-47 46-26 20-22-8-22-30-27z" fill="url(#gl)"/><path d="M4-41 9-24" stroke="#fff" stroke-width="3"/><path d="M-140-8C-70-9 20-6 119 0L117 4C30 2-70-2-140-5z" fill="#234187"/><path d="M-128-3C-60 0 20 5 112 7L106 10C30 10-50 6-122-1z" fill="#c8202f"/>
   <path d="M-164-14-120-13-128-5-172-7z" fill="#e4ebf4"/><path d="M34 11-22 12-82 66-62 70 52 22z" fill="url(#ru)"/><path d="M-82 66-62 70-69 63-76 61z" fill="#c8202f"/><path d="M121-7C130-6 134-3 135 0 133 3 128 5 120 5z" fill="#234187"/><ellipse cx="131" cy="-1" rx="6" ry="38" fill="#fff" opacity=".35"/></g></svg>
   <div class="w"><h1>Dein Lernstand</h1><div class="big">${g}%</div></div></div>
-  <div class="w"><section class="card"><h2>${g>=95?"Du bist bereit für die Prüfung":falsch?"Weiter mit deinen Fehlern":neu===l.length?"Leg los mit den ersten Fragen":"Weiter geht’s"}</h2><div class="stat"><div><b>${sicher}</b><span>sicher</span></div><div><b>${falsch}</b><span>zuletzt falsch</span></div><div><b>${neu}</b><span>noch neu</span></div></div>
+  <div class="w"><div id="neu" role="status"></div><section class="card"><h2>${g>=95?"Du bist bereit für die Prüfung":falsch?"Weiter mit deinen Fehlern":neu===l.length?"Leg los mit den ersten Fragen":"Weiter geht’s"}</h2><div class="stat"><div><b>${sicher}</b><span>sicher</span></div><div><b>${falsch}</b><span>zuletzt falsch</span></div><div><b>${neu}</b><span>noch neu</span></div></div>
   <div class="row act"><button class="p" id="los">20 Fragen lernen</button><button id="flg">Funken üben</button></div></section>
   <div class="two"><section class="card"><h2>Theorieprüfung</h2><div class="big">${t}%</div>${bar(t)}<p>100 Fragen in 60 Minuten. Ab 75 richtigen Antworten hast du bestanden.</p><a class="btn" href="#theorie">Zur Theorie</a></section>
   <section class="card"><h2>Praktische Prüfung</h2><div class="big">${p}%</div>${bar(p)}<p>Du simulierst An- und Abflug in Köln/Bonn und funkst mit dem Prüfer als Lotsen.</p><a class="btn" href="#praxis">Zur Praxis</a></section></div>
@@ -95,31 +97,55 @@ function webInstall(e,apk){
   e.innerHTML=iPhone?`<section class="card"><h2>Als App aufs iPhone</h2><p>Mach das am besten vor dem Lernen. Die App auf dem Home-Bildschirm hat einen eigenen Lernstand und übernimmt den aus Safari nicht.</p>${safari}<p class="mut"><small>Danach geht der Trainer auch ohne Internet. Der Lernstand bleibt auf diesem Gerät.</small></p></section>`
   :`<section class="card"><h2>Als App installieren</h2><p><a class="btn" href="${apk}" target="_blank" rel="noopener">Android-App herunterladen</a></p><details class="item"><summary>iPhone und iPad</summary>${safari}</details><p class="mut" style="margin-top:12px"><small>Der Lernstand bleibt in diesem Browser und wird nirgendwohin übertragen.</small></p></section>`;
 }
-function offenInstall(e){
-  const apk=v=>`https://github.com/${OFFEN.repo}/raw/main/apk/BZF2-Trainer-${v}.apk`,hier=VERSION.split(",")[0];
-  if(!window.ANDROID)return webInstall(e,apk(hier));
-  e.innerHTML=`<section class="card"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}.</p><p><button class="p" id="up">App aktualisieren</button></p><div id="us" role="status"></div></section>`;
-  const b=$("#up"),zeig=(t,l)=>{if($("#us"))$("#us").innerHTML=`<p>${t}</p>`+(l?`<p><a class="btn" id="ul" href="${l}" target="_blank" rel="noopener">Stattdessen im Browser laden</a></p>`:"")};
-  let ziel="";
-  window.updateStand=(stand,p)=>{if(!$("#us"))return;
-    if(stand==="laden")$("#us").innerHTML=`<p>Version ${ziel} wird geladen, ${p}%</p>${bar(p)}`;
-    else if(stand==="installieren")zeig("Update wird installiert. Die App schließt sich dabei, öffne sie danach wieder.");
-    else if(stand==="bestaetigen"){zeig("Bestätige das Update im Fenster von Android. Fragt Android nach der Erlaubnis zum Installieren, erlaube sie für diese App. Danach schließt sich die App, öffne sie einfach wieder. Dein Lernstand bleibt erhalten.");b.disabled=false}
-    else if(stand==="fertig")zeig("Update installiert. Öffne die App neu.");
-    else{zeig(stand==="abgebrochen"?"Update abgebrochen. Du kannst es jederzeit neu starten.":stand==="ladefehler"?"Das Laden hat nicht geklappt. Prüfe deine Internetverbindung.":"Android konnte das Update nicht installieren.",stand==="abgebrochen"?"":apk(ziel));b.disabled=false}};
-  b.onclick=async()=>{b.disabled=true;zeig("Suche läuft …");
-    try{const a=await fetch(`https://raw.githubusercontent.com/${OFFEN.repo}/main/version.json`,{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!a.ok)throw 0;
-      const v=/^\d+\.\d+$/.exec((await a.json()).version)?.[0];if(!v)throw 0;
-      if(neuer(v,hier)<=0)zeig("Du hast die neueste Version.");
-      else{ziel=v;if(window.Sprecher?.aktualisiere(v))return;zeig(`Version ${v} ist da.`,apk(v))}
-    }catch{zeig("Die Suche hat nicht geklappt. Prüfe deine Internetverbindung und versuche es später noch einmal.")}
-    b.disabled=false};
+/* Update in der Android-App: sucht beim Öffnen von selbst, ein Tipp lädt die neuen Inhalte. Eine neue APK ist nur nötig, wenn version.json eine höhere „huelle“ verlangt. */
+const REPO="schmetterchristoph/bzf2-trainer",HIER=VERSION.split(",")[0];
+const apk=v=>`https://github.com/${REPO}/raw/main/apk/BZF2-Trainer-${v}.apk`;
+const upd={v:"",huelle:0,text:"",link:"",p:-1,laeuft:false,fertig:false,zuletzt:0};
+function zeigeUpdate(){
+  const punkt=$('nav a[href="#start"]');if(punkt)punkt.classList.toggle("neu",!!upd.v);
+  const melde=(upd.text?`<p>${upd.text}</p>`:"")+(upd.p>=0?bar(upd.p):"")+(upd.link?`<p><a class="btn" id="ul" href="${upd.link}" target="_blank" rel="noopener">Im Browser laden</a></p>`:"");
+  const k=$("#neu");if(k){k.innerHTML=upd.v?`<section class="card"><h2>Version ${upd.v} ist da</h2>${melde||"<p>Dein Lernstand bleibt erhalten.</p>"}<button class="p" id="ua">Jetzt aktualisieren</button></section>`:"";
+    if(upd.v){$("#ua").disabled=upd.laeuft;$("#ua").onclick=aktualisiere}}
+  if($("#us"))$("#us").innerHTML=upd.v?"":melde;
+  if($("#up")){$("#up").disabled=upd.laeuft;$("#up").textContent=upd.v?"Jetzt aktualisieren":"Nach Update suchen"}
 }
+const sag=(text,mehr={})=>{Object.assign(upd,{text,link:"",p:-1},mehr);zeigeUpdate()};
+async function suche(laut){
+  if(upd.laeuft||upd.v&&!laut)return;
+  upd.zuletzt=Date.now();if(laut)sag("Suche läuft …",{laeuft:true});
+  try{const a=await fetch(`https://raw.githubusercontent.com/${REPO}/main/version.json`,{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!a.ok)throw 0;
+    const d=await a.json(),v=/^\d+\.\d+$/.exec(d.version)?.[0];if(!v)throw 0;
+    const da=neuer(v,HIER)>0;sag(laut&&!da?"Du hast die neueste Version.":"",{v:da?v:"",huelle:+d.huelle||0,laeuft:false});
+  }catch{if(laut)sag("Die Suche hat nicht geklappt. Prüfe deine Internetverbindung und versuche es später noch einmal.",{laeuft:false})}
+}
+function aktualisiere(){
+  if(upd.fertig)return neustart();
+  if(upd.huelle<=HUELLE){sag("Die neue Version wird geladen.",{laeuft:true,p:0});if(!Sprecher.lade(upd.v))updateStand("ladefehler",0)}
+  else if(Sprecher.aktualisiere(upd.v))sag("Diese Version muss Android einmal installieren. Sie wird geladen.",{laeuft:true,p:0});
+  else sag("Diese Version muss Android einmal installieren. Lade sie herunter und installiere sie über diese App.",{link:window.UPDATE||apk(upd.v)});
+}
+function neustart(){try{Sprecher.sichere(JSON.stringify({...localStorage}))}catch{}Sprecher.neustart()}
+window.updateStand=(stand,p)=>{
+  if(stand==="laden")sag("Die neue Version wird geladen.",{laeuft:true,p});
+  else if(stand==="bereit"){upd.fertig=true;sag("Die neue Version ist geladen.",{laeuft:false});if(!$(".ses"))neustart()} // laufende Übung nicht unterbrechen
+  else if(stand==="ladefehler")sag("Das Laden hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.",{laeuft:false,link:upd.huelle>HUELLE?apk(upd.v):""});
+  else if(stand==="pruefehler")sag("Die geladene Version ist beschädigt und wurde nicht übernommen. Versuche es später noch einmal.",{laeuft:false});
+  else if(stand==="installieren")sag("Update wird installiert. Die App schließt sich dabei, öffne sie danach wieder.",{laeuft:true});
+  else if(stand==="bestaetigen")sag("Bestätige das Update im Fenster von Android. Danach schließt sich die App, öffne sie einfach wieder.",{laeuft:false});
+  else if(stand==="fertig")sag("Update installiert. Öffne die App neu.",{laeuft:false});
+  else sag(stand==="abgebrochen"?"Update abgebrochen. Du kannst es jederzeit neu starten.":"Android konnte das Update nicht installieren.",{laeuft:false,link:stand==="abgebrochen"?"":apk(upd.v)});
+};
+function appUpdate(e){
+  e.innerHTML=`<section class="card"><h2>App-Update</h2><p>Du hast Version ${VERSION}. Die App sucht beim Öffnen selbst nach neuen Versionen und zeigt sie oben auf dieser Seite an.</p><div id="us" role="status"></div><p><button id="up"></button></p></section>`;
+  $("#up").onclick=()=>upd.v?aktualisiere():suche(true);
+  zeigeUpdate();if(upd.fertig)neustart();
+}
+if(HUELLE){suche();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-upd.zuletzt>6e5)suche()})}
+
 function zeigeInstall(){
   const e=$("#inst");if(!e||desk?.app)return; // im installierten Fenster überflüssig
-  if(OFFEN)return offenInstall(e);
-  if(window.ANDROID){e.innerHTML=`<section class="card"><h2>App-Update</h2><p>Installiert ist Version ${VERSION}.</p><p><a class="btn p" id="up" href="${window.UPDATE}" target="_blank" rel="noopener">Nach Update suchen</a></p>
-  <p class="mut"><small>Der Knopf öffnet deine private Download-Seite bei GitHub. Melde dich dort an, sonst erscheint „404“. Ist die Nummer im Dateinamen dort höher, tippe die Datei an, lade sie herunter und installiere sie über diese App. Dein Lernstand bleibt erhalten.</small></p></section>`;return}
+  if(HUELLE)return appUpdate(e);
+  if(OFFEN)return webInstall(e,apk(HIER));
   const da=instStand==="installed"&&desk?.install?.open,geht=da||instStand==="available";
   e.innerHTML=`<section class="card"><h2>Als App installieren</h2>${geht?`<p>${da?"Die App ist auf diesem Computer installiert.":"Eigenes Fenster und eigenes Symbol auf diesem Computer."}</p><p><button class="p" id="ib">${da?"App öffnen":"Jetzt installieren"}</button></p>`:""}
   <details class="item"><summary>Windows-PC</summary><p style="margin-top:8px">Öffne die Lernapp im Programm „Claude für Windows“, nicht im Browser. Klicke oben auf ihren Titel und wähle „Install as app“ („Als App installieren“).</p></details>
@@ -286,5 +312,7 @@ function boot(d){const F=i=>FLUEGE.find(f=>f.id===i);zeige();
   if(d?.sitzung){sitzung=d.sitzung;if(sitzung.art==="p"){pfrage();uhr=setInterval(()=>{if(!sitzung)return clearInterval(uhr);if(Date.now()>=sitzung.e)abgabe();else if($("#u"))$("#u").textContent=rest()},1000)}else frage()}
   else if(d?.flug){flug={...d.flug,fl:d.flug.fl.map(F),erg:d.flug.erg.map(e=>[F(e[0]),e[1],e[2]])};schritt()}}
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+const vorher=lies("bzf2-version");if(vorher&&neuer(HIER,vorher)>0)toast(`Aktualisiert auf Version ${HIER}`);merke("bzf2-version",HIER);
+if(HUELLE)Sprecher.bereit(); // ohne diese Meldung nimmt die App nach drei Starts wieder die mitgelieferte Fassung
 window.__t={symbol,pruefe,gesprochen,fuell,piste,norm,nurB,auswahl,werte,z,AMT};
 }

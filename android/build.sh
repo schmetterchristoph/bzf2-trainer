@@ -11,6 +11,7 @@ V=$(sed -n 's/^const VERSION="\([0-9]*\.[0-9]*\).*/\1/p' app.js)
 [ -n "$V" ] || { echo "VERSION in app.js nicht gefunden"; exit 1; }
 CODE=$(( ${V%.*} * 1000 + ${V#*.} ))
 NAME=BZF2-Trainer
+HUELLE=2 # kleinste HUELLE aus Inhalt.java, mit der diese Seiten laufen; höher heißt: neue APK nötig
 B=android/build; rm -rf "$B"; mkdir -p "$B/assets" "$B/classes" "$B/dex"
 
 cp app.js fragen.js notizen.js praxis.js android/bridge.js android/fonts/*.woff2 "$B/assets/"
@@ -40,5 +41,12 @@ apksigner verify --verbose "$APK" | head -5
 # Fertige APK und Versionsnummer ins Repository legen, dort sucht der Update-Knopf
 mkdir -p apk
 cp "$APK" "apk/$NAME.apk" # fester Name zum Weitergeben, ältere Fassungen bleiben für alte Links liegen
-cp "$APK" apk/; echo "{\"version\":\"$V\"}" > version.json
+cp "$APK" apk/; echo "{\"version\":\"$V\",\"huelle\":$HUELLE}" > version.json
+# Inhaltspaket für das Update ohne Installation. Beide Apps laden es aus dem öffentlichen Repository.
+if [ -f oeffentlich.js ]; then
+  mkdir -p inhalt; Z="$PWD/inhalt/$V.zip"; rm -f "$Z"; echo "$V" > "$B/assets/version.txt"
+  (cd "$B/assets" && zip -qr9X "$Z" . -x bridge.js 'platzkarte*')
+  openssl dgst -sha256 -sign <(openssl pkcs12 -in "$KEYSTORE" -passin "file:$KEYPASS_FILE" -nocerts -nodes 2>/dev/null) -out "inhalt/$V.sig" "$Z"
+  ls inhalt/*.zip | sort -V | head -n -3 | while read -r f; do rm -f "$f" "${f%.zip}.sig"; done # die letzten drei genügen
+fi
 ls -l apk version.json
