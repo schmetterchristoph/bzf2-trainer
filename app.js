@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.12, 26. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.13, 27. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -33,12 +33,14 @@ addEventListener("pagehide",()=>{if(timer&&doc&&geladen)hoch()});
 /* ---------- Fragen ---------- */
 const notiz=n=>NOTIZEN.find(x=>n>=x[0]&&n<=x[1]);
 const SYMBOL={117:"#15191e",118:"none"};
-const AMT=AMTLICH.map(([n,f,...a])=>{const k=notiz(n);return{id:"k"+n,n,th:k[2],f,a,x:EINZELN[n]||k[3]}});
+const AMT=AMTLICH.map(([n,f,...a])=>{const k=notiz(n);return{id:"k"+n,n,th:k[2],f,a,x:EINZELN[n]||k[3],y:AUSFUEHRLICH[n]}});
 const SPL=SPL_FRAGEN.map(([n,th,f,...a])=>({id:"s"+n,n,th,f,a,x:SPL_ERKLAERUNG[n]||"",spl:1}));
 /* Zwei Kataloge mit gleichem Aufbau. Der Lernstand hängt an der Fragen-ID: k... für BZF, s... für SPL. */
 const KAT={bzf:{name:"BZF II",hash:"theorie",l:AMT,themen:THEMEN},spl:{name:"SPL",hash:"spl",l:SPL,themen:Object.fromEntries(Object.entries(SPL_FAECHER).map(([k,v])=>[k,v[0]]))}};
 const kat=q=>q.spl?KAT.spl:KAT.bzf,ALLE=[...AMT,...SPL];
 const bild=({n,spl})=>!spl&&SYMBOL[n]?`<svg width="96" height="96" viewBox="0 0 48 48" role="img" aria-label="Abgebildetes Kartensymbol" style="background:#fff;border-radius:6px;display:block"><circle cx="24" cy="24" r="19" fill="none" stroke="#15191e" stroke-width="3" stroke-dasharray="15 4.9"/><path d="M24 15 32 32H16z" fill="${SYMBOL[n]}" stroke="#15191e" stroke-width="1.5"/></svg>`:"";
+// Bei falschen Antworten: kurze und ausführliche Erklärung. SPL-Fragen haben bisher nur die kurze.
+const lang=(q,titel=true)=>q.y?`${titel?"<h4>Ausführlich erklärt</h4>":""}<p>${esc(q.y[0])}</p><p><b>Die anderen Antworten:</b> ${esc(q.y[1])}</p>`:"";
 const z=id=>st.q[id]||{b:0,n:0,w:0,d:0};
 const prozent=l=>l.length?Math.floor(100*l.reduce((s,q)=>s+Math.min(z(q.id).b,3),0)/(3*l.length)):0;
 const PAUSE=[0,8*36e5,48*36e5,120*36e5]; // richtig: Abstand wächst, falsch: sofort wieder
@@ -190,7 +192,7 @@ function frage(){
   app.innerHTML=`<div class="w ses">${kopf(100*s.i/s.k.length,`${s.i+1} von ${s.k.length}`)}
   <small class="mut">${kat(q).themen[q.th]}, Nr. ${esc(q.n)}${k.wdh?", Wiederholung":""}</small><p class="q">${esc(q.f)}</p>${bild(q)}
   <div class="ans">${k.o.map((a,i)=>`<button data-i="${i}" ${fertig?"disabled":""} class="${fertig?(a===q.a[0]?"ok":i===g?"no":""):""}"><b>${"ABCD"[i]}</b><span>${esc(a)}</span></button>`).join("")}</div>
-  ${fertig?`<div class="exp ${ok?"r":"f"}" role="status"><h3>${ok?HAKEN+"Richtig":KREUZ+"Leider falsch"}</h3>${ok?"":`<p>Richtig ist: ${esc(q.a[0])}</p>`}${q.x?`<p>${esc(q.x)}</p>`:""}</div>`:""}
+  ${fertig?`<div class="exp ${ok?"r":"f"}" role="status"><h3>${ok?HAKEN+"Richtig":KREUZ+"Leider falsch"}</h3>${ok?"":`<p>Richtig ist: ${esc(q.a[0])}</p>`}${q.x?`${ok||!q.y?"":"<h4>Kurz erklärt</h4>"}<p>${esc(q.x)}</p>`:""}${ok?"":lang(q)}</div>`:""}
   <div class="row act unten"><button id="m" aria-pressed="${!!z(q.id).m}">${stern(z(q.id).m)}</button>${fertig?`<button class="p" id="n">Weiter</button>`:""}</div></div>`;
   app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>antwort(+b.dataset.i));
   $("#x").onclick=()=>{sitzung=null;zeige()};$("#m").onclick=()=>{marke(q.id);const b=$("#m"),m=z(q.id).m;b.innerHTML=stern(m);b.setAttribute("aria-pressed",!!m)};
@@ -218,7 +220,7 @@ function abgabe(){clearInterval(uhr);const s=sitzung;sitzung=null;let r=0;const 
   s.k.forEach((k,i)=>{const ok=i in s.g&&k.o[s.g[i]]===k.q.a[0];ok?r++:fal.push([k,s.g[i]]);if(i in s.g)werte(k.q.id,ok)});
   const w=s.k[0].q.spl?"spl":"bzf";st.ex.push({t:Date.now(),r,g:s.k.length,...(s.fach?{k:w,f:s.fach}:{})});st.ex=st.ex.slice(-40);sichern();
   app.innerHTML=`${oben(`${r/s.k.length>=.75?"Bestanden":"Nicht bestanden"}: ${r} von ${s.k.length}`,`${bar(100*r/s.k.length)}<p>${s.fach?KAT[w].themen[s.fach]+". ":""}Zum Bestehen brauchst du ${Math.ceil(s.k.length*.75)}.</p>`)}<div class="w"><section class="card"><div class="row act"><button class="p" id="f" ${fal.length?"":"disabled"}>Fehler üben (${fal.length})</button><button id="z">Zurück zur Theorie</button></div></section>
-  ${fal.length?`<section class="card"><h2>Deine Fehler</h2>${fal.map(([k,g])=>`<div class="item"><h3>${esc(k.q.f)}</h3><p>${g===undefined?"Nicht beantwortet.":"Deine Antwort: "+esc(k.o[g])}<br><b>Richtig: ${esc(k.q.a[0])}</b></p><p class="mut">${esc(k.q.x)}</p></div>`).join("")}</section>`:""}</div>`;
+  ${fal.length?`<section class="card"><h2>Deine Fehler</h2>${fal.map(([k,g])=>`<div class="item"><h3>${esc(k.q.f)}</h3><p>${g===undefined?"Nicht beantwortet.":"Deine Antwort: "+esc(k.o[g])}<br><b>Richtig: ${esc(k.q.a[0])}</b></p><p class="mut">${esc(k.q.x)}</p>${k.q.y?`<details><summary>Ausführlich erklären</summary>${lang(k.q,false)}</details>`:""}</div>`).join("")}</section>`:""}</div>`;
   $("#f").onclick=()=>lerne(fal.map(x=>x[0].q),"Fehler aus der Simulation");$("#z").onclick=()=>theorie(w);scrollTo(0,0)}
 
 /* ---------- Markierte ---------- */
