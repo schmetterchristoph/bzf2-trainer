@@ -1,6 +1,6 @@
 {
 const OFFEN=window.OEFFENTLICH; // gesetzt in der öffentlichen Ausgabe ohne DFS-Karte
-const VERSION="1.13, 27. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
+const VERSION="1.14, 27. Dezember 2026"; // bei jedem Update erhöhen und in CHANGELOG.md eintragen
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const PDF="https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/Funkzeugnisse/Flugfunkzeugnisse/2024Pruefungsfragen_BZFII_BZFI_pdf.pdf?__blob=publicationFile&v=2";
@@ -43,11 +43,23 @@ const bild=({n,spl})=>!spl&&SYMBOL[n]?`<svg width="96" height="96" viewBox="0 0 
 const lang=(q,titel=true)=>q.y?`${titel?"<h4>Ausführlich erklärt</h4>":""}<p>${esc(q.y[0])}</p><p><b>Die anderen Antworten:</b> ${esc(q.y[1])}</p>`:"";
 const z=id=>st.q[id]||{b:0,n:0,w:0,d:0};
 const prozent=l=>l.length?Math.floor(100*l.reduce((s,q)=>s+Math.min(z(q.id).b,3),0)/(3*l.length)):0;
+const RUHE=30*6e4; // eingestreute Fragen frühestens nach 30 Minuten wieder
 const PAUSE=[0,8*36e5,48*36e5,120*36e5]; // richtig: Abstand wächst, falsch: sofort wieder
-function werte(id,ok){const e={...z(id)};e.n++;e.t=Date.now();if(ok){e.b=Math.min(3,e.b+1);e.l=0;e.d=e.t+PAUSE[e.b]}else{e.w++;e.l=1;e.b=Math.max(0,e.b-2);e.d=0}st.q[id]=e;sichern()}
+// Oft falsch: mindestens zweimal falsch und mindestens jede dritte Antwort. Wer sie oft genug richtig hat, wird sie wieder los.
+const oft=e=>e.w>=2&&3*e.w>=e.n;
+function werte(id,ok){const e={...z(id)},frueh=oft(e)&&!e.l&&e.d>Date.now();e.n++;e.t=Date.now();
+  if(ok&&frueh){e.l=0} // vor der Zeit eingestreut: zählt als Übung, die Stufe steigt erst nach der Pause
+  else if(ok){e.b=Math.min(3,e.b+1);e.l=0;e.d=e.t+PAUSE[e.b]}else{e.w++;e.l=1;e.b=Math.max(0,e.b-2);e.d=0}st.q[id]=e;sichern()}
 function marke(id){const e={...z(id)};e.m=e.m?0:1;e.t=Date.now();st.q[id]=e;sichern();return e.m}
 function auswahl(l,n){const j=Date.now(),r=q=>{const e=z(q.id);return e.l?0:e.n&&e.d<=j?1:!e.n?2:3+e.b};
-  return mix(l).sort((a,b)=>r(a)-r(b)||(r(a)>2?z(a.id).d-z(b.id).d:0)).slice(0,n)}
+  const k=mix(l).sort((a,b)=>r(a)-r(b)||(r(a)>2?z(a.id).d-z(b.id).d:0)),runde=k.slice(0,n);
+  // Etwa jede fünfte Frage ist eine oft falsche, auch wenn sie noch nicht fällig ist. Hohe Fehlerquote kommt eher dran.
+  const fehlt=Math.round(n/5)-runde.filter(q=>oft(z(q.id))).length;if(fehlt<=0)return runde;
+  const los=q=>Math.random()**(z(q.id).n/z(q.id).w),extra=k.slice(n).filter(q=>oft(z(q.id))&&j-z(q.id).t>RUHE).map(q=>[los(q),q]).sort((a,b)=>b[0]-a[0]).slice(0,fehlt).map(x=>x[1]);
+  if(!extra.length)return runde;
+  const rest=runde.filter(q=>!oft(z(q.id))),weg=new Set(rest.slice(-extra.length)),neu=runde.filter(q=>!weg.has(q));
+  extra.forEach((q,i)=>neu.splice(Math.round((i+.5)*n/extra.length),0,q)); // über die Runde verteilt
+  return neu}
 const pp=()=>{const l=FLUEGE.flatMap(f=>f.s.map((_,i)=>({id:"p"+f.id+i})));return prozent(l)};
 
 /* ---------- Ansichten ---------- */
@@ -170,7 +182,7 @@ function symbol(){const c=document.createElement("canvas");c.width=c.height=256;
 
 function theorie(w="bzf"){
   const K=KAT[w],spl=w==="spl",l=K.l,f=l.filter(q=>z(q.id).l),t=prozent(l),ex=st.ex.filter(e=>(e.k||"bzf")===w);
-  app.innerHTML=`${oben(`${spl?"SPL-Theorie":"Theorie"}: ${t}%`,`${bar(t)}<p>${l.length?`${l.filter(q=>z(q.id).n).length} von ${l.length} Fragen bearbeitet, ${l.filter(q=>z(q.id).b>=3).length} sitzen sicher.`:"Segelflug, neun Fächer"}</p>`)}<div class="w"><div class="wahl" role="group" aria-label="Prüfung wählen">${Object.entries(KAT).map(([k,x])=>`<a class="btn${k===w?" p":""}" href="#${x.hash}"${k===w?' aria-current="true"':""}>${x.name}${x.l.length?` <small>${x.l.length}</small>`:""}</a>`).join("")}</div>${l.length?"":`<section class="card"><h2>Die Fragen folgen noch</h2><p>Der Bereich ist schon vorbereitet. Die Fragen kommen mit einem späteren Update.</p></section>`}<section class="card"${l.length?"":" hidden"}><p>Falsche Antworten kommen sofort wieder, richtige erst nach 8 Stunden, 2 und 5 Tagen.</p>
+  app.innerHTML=`${oben(`${spl?"SPL-Theorie":"Theorie"}: ${t}%`,`${bar(t)}<p>${l.length?`${l.filter(q=>z(q.id).n).length} von ${l.length} Fragen bearbeitet, ${l.filter(q=>z(q.id).b>=3).length} sitzen sicher.`:"Segelflug, neun Fächer"}</p>`)}<div class="w"><div class="wahl" role="group" aria-label="Prüfung wählen">${Object.entries(KAT).map(([k,x])=>`<a class="btn${k===w?" p":""}" href="#${x.hash}"${k===w?' aria-current="true"':""}>${x.name}${x.l.length?` <small>${x.l.length}</small>`:""}</a>`).join("")}</div>${l.length?"":`<section class="card"><h2>Die Fragen folgen noch</h2><p>Der Bereich ist schon vorbereitet. Die Fragen kommen mit einem späteren Update.</p></section>`}<section class="card"${l.length?"":" hidden"}><p>Falsche Antworten kommen sofort wieder, richtige erst nach 8 Stunden, 2 und 5 Tagen. Oft falsche Fragen mischen sich zwischendurch immer wieder darunter.</p>
   <div class="row act"><button class="p" id="a">20 Fragen lernen</button><button id="b" ${f.length?"":"disabled"}>Falsche üben (${f.length})</button>${spl?"":`<button id="c">Prüfung simulieren</button>`}</div></section>
   <div class="two"><section class="card"><h2>${spl?`Fächer <small class="mut">${l.length} Fragen gesamt</small>`:"Themen"}</h2>${Object.entries(K.themen).map(([k,n])=>{const x=l.filter(q=>q.th===k),p=prozent(x);return`<button class="th" data-t="${k}" ${x.length?"":"disabled"}><span>${n} <small class="mut">${x.length}</small></span><span>${p}%</span>${bar(p)}</button>`}).join("")}</section>
   <div>${spl&&l.length?`<section class="card"><h2>Prüfung simulieren</h2><p>In der Prüfung zählt jedes Fach für sich. Du brauchst jeweils 75%.</p>${Object.entries(SPL_FAECHER).map(([k,[n,z1,min]])=>{const g=Math.min(z1,l.filter(q=>q.th===k).length);return`<button class="th" data-p="${k}" ${g?"":"disabled"}><span>${n}</span><small class="mut">${g} Fragen, ${min} Min.</small></button>`}).join("")}</section>`:""}
@@ -190,7 +202,7 @@ function frage(){
     const l=kat(s.k[0].q).l;sitzung=null;$("#w").onclick=()=>lerne(auswahl(l,20),"Weiterlernen");$("#z").onclick=zeige;return}
   const q=k.q,g=s.g,fertig=g!==null,ok=fertig&&k.o[g]===q.a[0];
   app.innerHTML=`<div class="w ses">${kopf(100*s.i/s.k.length,`${s.i+1} von ${s.k.length}`)}
-  <small class="mut">${kat(q).themen[q.th]}, Nr. ${esc(q.n)}${k.wdh?", Wiederholung":""}</small><p class="q">${esc(q.f)}</p>${bild(q)}
+  <small class="mut">${kat(q).themen[q.th]}, Nr. ${esc(q.n)}${k.wdh?", Wiederholung":oft(z(q.id))?", oft falsch":""}</small><p class="q">${esc(q.f)}</p>${bild(q)}
   <div class="ans">${k.o.map((a,i)=>`<button data-i="${i}" ${fertig?"disabled":""} class="${fertig?(a===q.a[0]?"ok":i===g?"no":""):""}"><b>${"ABCD"[i]}</b><span>${esc(a)}</span></button>`).join("")}</div>
   ${fertig?`<div class="exp ${ok?"r":"f"}" role="status"><h3>${ok?HAKEN+"Richtig":KREUZ+"Leider falsch"}</h3>${ok?"":`<p>Richtig ist: ${esc(q.a[0])}</p>`}${q.x?`${ok||!q.y?"":"<h4>Kurz erklärt</h4>"}<p>${esc(q.x)}</p>`:""}${ok?"":lang(q)}</div>`:""}
   <div class="row act unten"><button id="m" aria-pressed="${!!z(q.id).m}">${stern(z(q.id).m)}</button>${fertig?`<button class="p" id="n">Weiter</button>`:""}</div></div>`;
